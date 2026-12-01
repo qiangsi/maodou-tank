@@ -263,8 +263,9 @@ function solidAt(x, z, half, selfObj){
   // 边界
   if(x-half < -WORLD/2 || x+half > WORLD/2 || z-half < -WORLD/2 || z+half > WORLD/2) return true;
   const cs = CELL/SUB, G = GRID*SUB;
-  const i0=Math.max(0,Math.floor((x-half+WORLD/2)/cs)), i1=Math.min(G-1,Math.floor((x+half-WORLD/2+cs-0.001)/cs));
-  const j0=Math.max(0,Math.floor((z-half+WORLD/2)/cs)), j1=Math.min(G-1,Math.floor((z+half-WORLD/2+cs-0.001)/cs));
+  const EPS=0.01;
+  const i0=Math.max(0,Math.floor((x-half+WORLD/2)/cs)), i1=Math.min(G-1,Math.floor((x+half-WORLD/2-EPS)/cs));
+  const j0=Math.max(0,Math.floor((z-half+WORLD/2)/cs)), j1=Math.min(G-1,Math.floor((z+half-WORLD/2-EPS)/cs));
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
     if(state.bricks[j*G+i]||state.steels[j*G+i]) return true;
   }
