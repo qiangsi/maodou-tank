@@ -687,6 +687,7 @@ function joinGame(code){
   peer = new Peer({debug:0});
   peer.on('open', ()=>{
     const c = peer.connect(ROOM_PREFIX+code, {reliable:true});
+    conns.push(c);  // client 的连接也进 conns, 发送 input 用
     let opened=false;
     c.on('open', ()=>{ opened=true; setNetStatus('已连接,等待房主...'); c.send(JSON.stringify({t:'ping'})); });
     c.on('data', d=>{
@@ -816,7 +817,7 @@ function loop(){
       i.fire=!!touchState.fire||!!keys['KeyJ']||!!keys['Space'];
       // 发送输入 (限频 20/s)
       me._sendT = (me._sendT||0)-dt;
-      if(me._sendT<=0){ me._sendT=0.05; if(conns[0]&&conns[0].open) conns[0].send(JSON.stringify({t:'input',...i})); }
+      if(me._sendT<=0){ me._sendT=0.05; const cc=conns[0]; if(cc&&cc.open) cc.send(JSON.stringify({t:'input',...i})); }
       // 本地预测移动
       me.fireCd -= dt;
       if(me.alive){
