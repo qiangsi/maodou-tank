@@ -686,7 +686,7 @@ function joinGame(code){
   setNetStatus('正在连接房间 '+code+'...');
   peer = new Peer({debug:0});
   peer.on('open', ()=>{
-    const c = peer.connect(ROOM_PREFIX+code, {reliable:true});
+    const c = peer.connect(ROOM_PREFIX+code, {reliable:true, serialization:'json'});
     conns.push(c);  // client 的连接也进 conns, 发送 input 用
     let opened=false;
     c.on('open', ()=>{ opened=true; setNetStatus('已连接,等待房主...'); c.send(JSON.stringify({t:'ping'})); });
