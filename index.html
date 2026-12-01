@@ -362,11 +362,11 @@ addEventListener('keyup',e=>{keys[e.code]=false;});
 function readLocalInput(){
   const me = myPlayer(); if(!me) return;
   const i = me.input;
-  i.up = !!(keys['KeyW']||keys['ArrowUp']);
-  i.down = !!(keys['KeyS']||keys['ArrowDown']);
-  i.left = !!(keys['KeyA']||keys['ArrowLeft']);
-  i.right = !!(keys['KeyD']||keys['ArrowRight']);
-  i.fire = !!(keys['KeyJ']||keys['Space']||keys['Enter']);
+  i.up = !!(keys['KeyW']||keys['ArrowUp']||touchState.up);
+  i.down = !!(keys['KeyS']||keys['ArrowDown']||touchState.down);
+  i.left = !!(keys['KeyA']||keys['ArrowLeft']||touchState.left);
+  i.right = !!(keys['KeyD']||keys['ArrowRight']||touchState.right);
+  i.fire = !!(keys['KeyJ']||keys['Space']||keys['Enter']||touchState.fire);
 }
 // 触屏
 const touchState = {up:0,down:0,left:0,right:0,fire:0};
