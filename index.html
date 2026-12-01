@@ -187,7 +187,7 @@ function cellCenter(cx, cz, subCx, subCz){
 let brickMeshes=[], steelMeshes=[], cellMeshes=[];
 function clearMap(){
   for(const arr of [brickMeshes,steelMeshes,cellMeshes])
-    for(const m of arr){scene.remove(m); m.geometry===cellGeo||m.geometry===brickGeo||m.geometry===steelGeo||m.geometry===treeGeo||m.geometry.dispose();}
+    for(const m of arr){scene.remove(m);}
   brickMeshes=[];steelMeshes=[];cellMeshes=[];
   state.eagle&&scene.remove(state.eagle.mesh);
   for(const b of state.bullets) scene.remove(b.mesh);
