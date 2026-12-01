@@ -123,8 +123,8 @@ scene.fog = new THREE.Fog(0x0a0a12, 30, 60);
 const camera = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.1, 200);
 function fitCamera(){
   camera.aspect = innerWidth/innerHeight;
-  camera.position.set(0, 22, 15);
-  camera.lookAt(0, 0, 1.5);
+  camera.position.set(0, 30, 6);
+  camera.lookAt(0, 0, 3);
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 }
@@ -173,8 +173,8 @@ const brickMat = new THREE.MeshLambertMaterial({color:0xa8552a});
 const steelMat = new THREE.MeshLambertMaterial({color:0x9aa4b8});
 const riverMat = new THREE.MeshLambertMaterial({color:0x1e4a8c, transparent:true, opacity:0.85});
 const forestMat = new THREE.MeshLambertMaterial({color:0x1e6b2e});
-const brickGeo = new THREE.BoxGeometry(CELL/SUB, 0.7, CELL/SUB);
-const steelGeo = new THREE.BoxGeometry(CELL/SUB, 0.9, CELL/SUB);
+const brickGeo = new THREE.BoxGeometry(CELL/SUB, 0.5, CELL/SUB);
+const steelGeo = new THREE.BoxGeometry(CELL/SUB, 0.6, CELL/SUB);
 const cellGeo  = new THREE.BoxGeometry(CELL, 0.12, CELL);
 const treeGeo  = new THREE.ConeGeometry(0.7, 1.5, 7);
 
@@ -214,7 +214,7 @@ function buildStage(n){
           state.bricks[(cz*SUB+i)*GRID*SUB + cx*SUB+j]=1;
           const m = new THREE.Mesh(brickGeo, brickMat);
           const [px,pz]=cellCenter(cx,cz,j,i);
-          m.position.set(px,0.35,pz); scene.add(m);
+          m.position.set(px,0.25,pz); scene.add(m);
           brickMeshes[(cz*SUB+i)*GRID*SUB + cx*SUB+j]=m;
         }
       } else if(c==='t'){
@@ -222,7 +222,7 @@ function buildStage(n){
           state.steels[(cz*SUB+i)*GRID*SUB + cx*SUB+j]=1;
           const m = new THREE.Mesh(steelGeo, steelMat);
           const [px,pz]=cellCenter(cx,cz,j,i);
-          m.position.set(px,0.45,pz); scene.add(m);
+          m.position.set(px,0.3,pz); scene.add(m);
           steelMeshes[(cz*SUB+i)*GRID*SUB + cx*SUB+j]=m;
         }
       } else if(c==='r'){
