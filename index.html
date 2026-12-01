@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>毛豆坦克大战 · 3D 联机版</title>
+<style>
+  html,body{margin:0;padding:0;width:100%;height:100%;background:#0a0a12;overflow:hidden;touch-action:none;
+    font-family:"Courier New",ui-monospace,monospace;color:#eee;-webkit-user-select:none;user-select:none}
+  #stage{position:fixed;inset:0;display:block}
+  .hud{position:fixed;pointer-events:none;z-index:10}
+  #topbar{top:0;left:0;right:0;display:flex;justify-content:space-between;padding:8px 12px;font-size:14px;font-weight:bold;letter-spacing:1px}
+  .chip{background:rgba(0,0,0,.55);border:1px solid #333;border-radius:6px;padding:4px 10px;margin-right:6px}
+  .chip b{color:#ffb347}
+  #pinfo{display:flex;gap:6px}
+  #curtain{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;
+    font-size:42px;letter-spacing:8px;font-weight:bold;z-index:40}
+  #menu{position:fixed;inset:0;background:rgba(5,5,15,.92);z-index:50;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;padding:20px}
+  #menu h1{font-size:min(9vw,54px);margin:0;letter-spacing:6px;color:#ffb347;
+    text-shadow:3px 3px 0 #7a3b00, -2px -2px 6px rgba(255,180,70,.25)}
+  #menu .sub{font-size:13px;color:#888;letter-spacing:2px;margin-top:-10px}
+  .btn{pointer-events:auto;background:#1c2333;border:1px solid #3a4a6a;color:#eee;padding:12px 28px;
+    font-size:16px;font-weight:bold;letter-spacing:2px;border-radius:8px;cursor:pointer;min-width:220px;text-align:center}
+  .btn:active{background:#2c3a55}
+  .btn.primary{background:#7a4a10;border-color:#ffb347;color:#ffe0a0}
+  #netrow{display:flex;gap:10px;align-items:center}
+  #netrow input{background:#12182a;border:1px solid #3a4a6a;color:#ffb347;font-size:20px;letter-spacing:6px;
+    text-align:center;width:120px;padding:10px;border-radius:8px;text-transform:uppercase;outline:none}
+  #netstatus{font-size:12px;color:#7f7;min-height:16px;max-width:340px;text-align:center;line-height:1.5}
+  #playersBox{font-size:12px;color:#999;text-align:center;line-height:1.6}
+  /* 移动端虚拟按键 */
+  #touch{position:fixed;inset:0;z-index:20;pointer-events:none;display:none}
+  #dpad{position:absolute;left:14px;bottom:14px;width:150px;height:150px}
+  .dbtn{position:absolute;width:50px;height:50px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25);
+    border-radius:10px;pointer-events:auto;display:flex;align-items:center;justify-content:center;font-size:20px;color:#ccc}
+  .dbtn.held{background:rgba(255,179,71,.35)}
+  #dU{left:50px;top:0}#dD{left:50px;top:100px}#dL{left:0;top:50px}#dR{left:100px;top:50px}
+  #fire{position:absolute;right:20px;bottom:26px;width:92px;height:92px;border-radius:50%;
+    background:rgba(255,80,60,.25);border:2px solid rgba(255,100,70,.5);pointer-events:auto;
+    display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:bold;color:#faa;letter-spacing:2px}
+  #fire.held{background:rgba(255,80,60,.55)}
+  #linkrow{position:fixed;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#556;z-index:11;pointer-events:none}
+  #toast{position:fixed;top:52px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);border:1px solid #444;
+    padding:6px 14px;border-radius:6px;font-size:13px;z-index:60;display:none}
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="touch">
+  <div id="dpad">
+    <div class="dbtn" id="dU">▲</div><div class="dbtn" id="dD">▼</div>
+    <div class="dbtn" id="dL">◀</div><div class="dbtn" id="dR">▶</div>
+  </div>
+  <div id="fire">FIRE</div>
+</div>
+
+<div class="hud" id="topbar" hidden>
+  <div><span class="chip">关卡 <b id="hStage">1</b></span><span class="chip">敌人 <b id="hEnemy">20</b></span></div>
+  <div id="pinfo"></div>
+</div>
+<div id="linkrow" hidden>房主: 你 · 分享房间码即可联机</div>
+<div id="toast"></div>
+
+<div id="curtain">毛豆坦克大战</div>
+
+<div id="menu">
+  <h1>毛豆坦克大战</h1>
+  <div class="sub">3D · Battle City · 手机/电脑联机合作</div>
+  <button class="btn" id="btnSolo">单机闯关</button>
+  <div id="netrow">
+    <button class="btn primary" id="btnHost">创建房间</button>
+    <input id="roomCode" maxlength="4" placeholder="房码">
+    <button class="btn" id="btnJoin">加入房间</button>
+  </div>
+  <div id="netstatus">联机说明:一人创建房间,把 4 位房码发给朋友,任何设备浏览器输入房码加入,最多 4 人合作闯关。</div>
+  <div id="playersBox"></div>
+  <button class="btn" id="btnStart" style="display:none">开始战斗</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+'use strict';
+// ===================== 常量 =====================
+const GRID = 13;            // 大格
+const SUB = 4;              // 砖块细分
+const CELL = 2;             // 每大格世界尺寸
+const WORLD = GRID*CELL;    // 26
+const TANK_S = 1.5, BULLET_S = 0.35, SPEED = 6.5, ESPEED = 4.2, BSPEED = 16;
+const DIRS = [[0,-1],[1,0],[0,1],[-1,0]]; // 上右下左 (x,z)
+const MAX_PLAYERS = 4;
+const PLAYER_COLORS = [0x4ea44e, 0x4e6bd0, 0xc0a030, 0xb050c8];
+
+// 关卡地图 (13x13): b=砖 t=钢 r=河 f=林 . 空 E=基地
+const STAGES = [
+["..t.....t....",".bbtbb.btbbb.",".bbtbb.btbbb.","bbtbbbbtbbbbE","bbtrbbtbrbbbb","..trbbtbr....","tttbbbbtbbt..","..rbtbtbtb...","bb.bttttb.bb.","bftt....ttfb.","ff..t..t..ff.","f...t..t...f.","............."],
+["t....b......t","tb..tbt...tbt","tbb..bb...bbt","..tbbbtbbbt..","fbbtb..btbbf.","ffbb.tt.bbff.","f.btt..ttb.f.","..btb..btb..t","rbtb.tt.btbrr","rbbb.tt.bbbr.",".fb..EE..bf..",".fb......bf..","t....tt....t."],
+["...tbbt......","rr.tbtb..tbb.","rr..btb..tbt.","...bbtbbttbt.","bbttbbtbbtbb.","..tbb..bbt..t","ttbt.tt.tb.tt","..bt.ff.tb..b","bbtb.ff.btbbb","bfbt....tbrb.","ffb..tt..brf.","ff.tbtbtb.ff.","....ttbt....."],
+];
+// 空场兜底
+STAGES.forEach(s=>{while(s.length<GRID)s.push(".".repeat(GRID));});
+
+// ===================== 全局状态 =====================
+const state = {
+  mode:'menu',            // menu/play/over/win
+  net:'none',             // none/host/client
+  stage:1, enemies:20, enemiesAlive:0, spawnQueue:0, spawnTimer:0,
+  bricks:null, steels:null, rivers:null, forests:null, eagle:null, eagleHp:1,
+  bullets:[], enemies:[], players:[], explosions:[],
+  time:0, alive:true, gameOver:false,
+};
+const isHost = ()=> state.net!=='client';
+const myPlayer = ()=> state.players.find(p=>p.isMe);
+
+// ===================== Three.js 场景 =====================
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('stage'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a12);
+scene.fog = new THREE.Fog(0x0a0a12, 30, 60);
+const camera = new THREE.PerspectiveCamera(46, innerWidth/innerHeight, 0.1, 200);
+function fitCamera(){
+  camera.aspect = innerWidth/innerHeight;
+  camera.position.set(0, 22, 15);
+  camera.lookAt(0, 0, 1.5);
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+fitCamera(); addEventListener('resize', fitCamera);
+
+// 灯光
+scene.add(new THREE.AmbientLight(0x9aa2c0, 1.0));
+const sun = new THREE.DirectionalLight(0xfff0d8, 1.4);
+sun.position.set(10, 24, 8); scene.add(sun);
+const rim = new THREE.DirectionalLight(0x6070ff, 0.35);
+rim.position.set(-12, 10, -8); scene.add(rim);
+
+// 地面
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(WORLD+8, WORLD+8),
+  new THREE.MeshLambertMaterial({color:0x1a2030})
+);
+ground.rotation.x = -Math.PI/2; scene.add(ground);
+// 网格线 (战斗区)
+const gridHelper = new THREE.GridHelper(WORLD, GRID, 0x2a3350, 0x202840);
+gridHelper.position.y = 0.01; scene.add(gridHelper);
+
+// ===================== 模型工厂 =====================
+function tankMesh(color, isPlayer){
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({color});
+  const dark = new THREE.MeshLambertMaterial({color:0x22262e});
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.5,0.6,1.9), mat);
+  body.position.y = 0.55; g.add(body);
+  const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.65,0.5,10), mat);
+  turret.position.set(0,1.05,-0.15); g.add(turret);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,1.15,8), dark);
+  barrel.rotation.x = Math.PI/2; barrel.position.set(0,1.0,-1.0); g.add(barrel);
+  for(const [tx,tz] of [[-0.85,0.6],[0.85,0.6],[-0.85,-0.6],[0.85,-0.6]]){
+    const tr = new THREE.Mesh(new THREE.BoxGeometry(0.4,0.5,1.9), dark);
+    tr.position.set(tx,0.28,tz); g.add(tr);
+  }
+  if(isPlayer){ // 玩家头顶标记
+    const mark = new THREE.Mesh(new THREE.ConeGeometry(0.25,0.5,8),
+      new THREE.MeshBasicMaterial({color}));
+    mark.position.y = 2.1; mark.name='mark'; g.add(mark);
+  }
+  return g;
+}
+const brickMat = new THREE.MeshLambertMaterial({color:0xa8552a});
+const steelMat = new THREE.MeshLambertMaterial({color:0x9aa4b8});
+const riverMat = new THREE.MeshLambertMaterial({color:0x1e4a8c, transparent:true, opacity:0.85});
+const forestMat = new THREE.MeshLambertMaterial({color:0x1e6b2e});
+const brickGeo = new THREE.BoxGeometry(CELL/SUB, 0.7, CELL/SUB);
+const steelGeo = new THREE.BoxGeometry(CELL/SUB, 0.9, CELL/SUB);
+const cellGeo  = new THREE.BoxGeometry(CELL, 0.12, CELL);
+const treeGeo  = new THREE.ConeGeometry(0.7, 1.5, 7);
+
+function cellCenter(cx, cz, subCx, subCz){
+  const cs = CELL/SUB;
+  return [ -WORLD/2 + cx*CELL + subCx*cs + cs/2, -WORLD/2 + cz*CELL + subCz*cs + cs/2 ];
+}
+
+// ===================== 地图构建 =====================
+let brickMeshes=[], steelMeshes=[], cellMeshes=[];
+function clearMap(){
+  for(const arr of [brickMeshes,steelMeshes,cellMeshes])
+    for(const m of arr){scene.remove(m); m.geometry===cellGeo||m.geometry===brickGeo||m.geometry===steelGeo||m.geometry===treeGeo||m.geometry.dispose();}
+  brickMeshes=[];steelMeshes=[];cellMeshes=[];
+  state.eagle&&scene.remove(state.eagle.mesh);
+  for(const b of state.bullets) scene.remove(b.mesh);
+  for(const e of state.enemies) scene.remove(e.mesh);
+  for(const p of state.players) scene.remove(p.mesh);
+  for(const x of state.explosions) scene.remove(x.mesh);
+  state.bullets=[];state.enemies=[];state.enemiesLeft=0;state.players=[];state.explosions=[];
+}
+function buildStage(n){
+  const map = STAGES[(n-1)%STAGES.length];
+  clearMap();
+  state.bricks = new Uint8Array(GRID*SUB*GRID*SUB);
+  state.steels = new Uint8Array(GRID*SUB*GRID*SUB);
+  state.rivers = new Uint8Array(GRID*GRID);
+  state.forests = new Uint8Array(GRID*GRID);
+  state.eagle = null; state.eagleHp = 1;
+  for(let cz=0;cz<GRID;cz++){
+    const row = map[cz]||"";
+    for(let cx=0;cx<GRID;cx++){
+      const c = (row[cx]||'.').toLowerCase();
+      const wx = -WORLD/2 + cx*CELL + CELL/2, wz = -WORLD/2 + cz*CELL + CELL/2;
+      if(c==='b'){
+        for(let i=0;i<SUB;i++)for(let j=0;j<SUB;j++){
+          state.bricks[(cz*SUB+i)*GRID*SUB + cx*SUB+j]=1;
+          const m = new THREE.Mesh(brickGeo, brickMat);
+          const [px,pz]=cellCenter(cx,cz,j,i);
+          m.position.set(px,0.35,pz); scene.add(m);
+          brickMeshes[(cz*SUB+i)*GRID*SUB + cx*SUB+j]=m;
+        }
+      } else if(c==='t'){
+        for(let i=0;i<SUB;i++)for(let j=0;j<SUB;j++){
+          state.steels[(cz*SUB+i)*GRID*SUB + cx*SUB+j]=1;
+          const m = new THREE.Mesh(steelGeo, steelMat);
+          const [px,pz]=cellCenter(cx,cz,j,i);
+          m.position.set(px,0.45,pz); scene.add(m);
+          steelMeshes[(cz*SUB+i)*GRID*SUB + cx*SUB+j]=m;
+        }
+      } else if(c==='r'){
+        state.rivers[cz*GRID+cx]=1;
+        const m = new THREE.Mesh(cellGeo, riverMat);
+        m.position.set(wx,0.06,wz); scene.add(m); cellMeshes.push(m);
+      } else if(c==='f'){
+        state.forests[cz*GRID+cx]=1;
+        for(let k=0;k<3;k++){
+          const m = new THREE.Mesh(treeGeo, forestMat);
+          m.position.set(wx+(Math.sin(cx*3+k*2.4)*0.6), 0.75, wz+(Math.cos(cz*5+k*1.7)*0.6));
+          scene.add(m); cellMeshes.push(m);
+        }
+      } else if(c==='e'){
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.4,0.9,1.4),
+          new THREE.MeshLambertMaterial({color:0x8a8a70}));
+        base.position.y=0.45; g.add(base);
+        const star = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,0.2,5),
+          new THREE.MeshBasicMaterial({color:0xffcc33}));
+        star.position.y=1.05; g.add(star);
+        g.position.set(wx,0,wz); scene.add(g);
+        state.eagle = {cx,cz,mesh:g};
+        cellMeshes.push(g);
+      }
+    }
+  }
+  state.stage = n;
+  state.enemiesLeft = 20; state.spawnQueue = 6; state.spawnTimer = 1.2; state.enemiesAlive = 0;
+  updateHud();
+}
+function spawnPos(cx,cz){
+  return [-WORLD/2 + cx*CELL + CELL/2, -WORLD/2 + cz*CELL + CELL/2];
+}
+
+// ===================== 碰撞 =====================
+function solidAt(x, z, half, selfObj){
+  // 边界
+  if(x-half < -WORLD/2 || x+half > WORLD/2 || z-half < -WORLD/2 || z+half > WORLD/2) return true;
+  const cs = CELL/SUB, G = GRID*SUB;
+  const i0=Math.max(0,Math.floor((x-half+WORLD/2)/cs)), i1=Math.min(G-1,Math.floor((x+half-WORLD/2+cs-0.001)/cs));
+  const j0=Math.max(0,Math.floor((z-half+WORLD/2)/cs)), j1=Math.min(G-1,Math.floor((z+half-WORLD/2+cs-0.001)/cs));
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+    if(state.bricks[j*G+i]||state.steels[j*G+i]) return true;
+  }
+  // 河
+  const gx = Math.floor((x+WORLD/2)/CELL), gz = Math.floor((z+WORLD/2)/CELL);
+  if(state.rivers[gz*GRID+gx]) return true;
+  // 基地
+  if(state.eagle){
+    const [ex,ez]=spawnPos(state.eagle.cx, state.eagle.cz);
+    if(Math.abs(x-ex)<half+0.8 && Math.abs(z-ez)<half+0.8) return true;
+  }
+  // 其他坦克
+  for(const p of state.players){ if(p!==selfObj && p.alive && Math.abs(p.x-x)<TANK_S*0.9 && Math.abs(p.z-z)<TANK_S*0.9) return true; }
+  for(const e of state.enemies){ if(e!==selfObj && e.alive && Math.abs(e.x-x)<TANK_S*0.9 && Math.abs(e.z-z)<TANK_S*0.9) return true; }
+  return false;
+}
+function brickHit(x, z){ // 子弹命中的可破坏砖块索引, -1 无
+  const cs = CELL/SUB, G = GRID*SUB;
+  const i = Math.floor((x+WORLD/2)/cs), j = Math.floor((z+WORLD/2)/cs);
+  if(i<0||j<0||i>=G||j>=G) return -1;
+  const idx = j*G+i;
+  if(state.bricks[idx]) return idx;
+  if(state.steels[idx]) return -2; // 钢:打不动
+  return -1;
+}
+
+// ===================== 实体 =====================
+function addPlayer(slot, isMe, name){
+  const spawnCols = [[4,GRID-1],[8,GRID-1],[2,GRID-1],[10,GRID-1]];
+  const [scx,scz] = spawnCols[slot%4];
+  const [x,z] = spawnPos(scx,scz);
+  const mesh = tankMesh(PLAYER_COLORS[slot%4], true);
+  mesh.position.set(x,0,z); scene.add(mesh);
+  const p = {id:'p'+slot, slot, name: name||('P'+(slot+1)), isMe, x,z, dir:0, alive:true,
+    lives:3, score:0, kills:0, mesh, input:{up:false,down:false,left:false,right:false,fire:false}, fireCd:0, respawnT:0};
+  state.players.push(p);
+  return p;
+}
+function addEnemy(kind, x, z){
+  const colors = [0xd05050, 0xd09040, 0x8080d8, 0xd0d050];
+  const spd = kind===3?5.0:kind===2?3.4:ESPEED;
+  const mesh = tankMesh(colors[kind]||0xd05050, false);
+  mesh.position.set(x,0,z); scene.add(mesh);
+  const e = {id:'e'+Date.now()+Math.random().toString(36).slice(2,5), kind, x,z, dir:2, alive:true,
+    hp: kind>=2?2:1, speed:spd, mesh, aiT:0, fireCd:1+Math.random()*2, value:[100,200,300,400][kind]||100};
+  state.enemies.push(e); state.enemiesAlive++;
+  return e;
+}
+function fire(owner){
+  if(owner.fireCd>0) return;
+  owner.fireCd = 0.45;
+  const dx = DIRS[owner.dir][0], dz = DIRS[owner.dir][1];
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.18,6,6),
+    new THREE.MeshBasicMaterial({color: owner.isMe||owner.speed?0xfff2a0:0xff9060}));
+  mesh.position.set(owner.x + dx*1.1, 0.85, owner.z + dz*1.1);
+  scene.add(mesh);
+  state.bullets.push({x:mesh.position.x, z:mesh.position.z, dx, dz, mesh, owner, fromHost:isHost()});
+  sfx('shoot');
+}
+function explode(x,z,big){
+  const n = big?14:8;
+  for(let k=0;k<n;k++){
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.12+Math.random()*0.2, 5,5),
+      new THREE.MeshBasicMaterial({color: Math.random()<0.5?0xff7030:0xffc040}));
+    m.position.set(x,0.7,z); scene.add(m);
+    state.explosions.push({mesh:m, vx:(Math.random()-0.5)*8, vy:2+Math.random()*6, vz:(Math.random()-0.5)*8, t:0.7});
+  }
+  sfx(big?'boom2':'boom1');
+}
+
+// ===================== 音效 (WebAudio 合成) =====================
+let AC=null;
+function ac(){ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended')AC.resume(); return AC; }
+let lastSfx={};
+function sfx(name){
+  const now=performance.now();
+  if(lastSfx[name] && now-lastSfx[name]<120) return;
+  lastSfx[name]=now;
+  try{
+    const c=ac(), t=c.currentTime;
+    const o=c.createOscillator(), g=c.createGain(); o.connect(g); g.connect(c.destination);
+    if(name==='shoot'){o.type='square';o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(160,t+0.08);g.gain.setValueAtTime(0.08,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.09);o.start(t);o.stop(t+0.1);}
+    else if(name==='boom1'){o.type='sawtooth';o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(40,t+0.25);g.gain.setValueAtTime(0.18,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.28);o.start(t);o.stop(t+0.3);}
+    else if(name==='boom2'){o.type='sawtooth';o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(30,t+0.5);g.gain.setValueAtTime(0.3,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.55);o.start(t);o.stop(t+0.6);}
+    else if(name==='hit'){o.type='square';o.frequency.setValueAtTime(1400,t);g.gain.setValueAtTime(0.05,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.05);o.start(t);o.stop(t+0.06);}
+    else if(name==='pick'){o.type='sine';o.frequency.setValueAtTime(660,t);o.frequency.setValueAtTime(990,t+0.08);g.gain.setValueAtTime(0.1,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);o.start(t);o.stop(t+0.22);}
+  }catch(e){}
+}
+
+// ===================== 输入 =====================
+const keys = {};
+addEventListener('keydown',e=>{keys[e.code]=true; if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault(); ac();});
+addEventListener('keyup',e=>{keys[e.code]=false;});
+function readLocalInput(){
+  const me = myPlayer(); if(!me) return;
+  const i = me.input;
+  i.up = !!(keys['KeyW']||keys['ArrowUp']);
+  i.down = !!(keys['KeyS']||keys['ArrowDown']);
+  i.left = !!(keys['KeyA']||keys['ArrowLeft']);
+  i.right = !!(keys['KeyD']||keys['ArrowRight']);
+  i.fire = !!(keys['KeyJ']||keys['Space']||keys['Enter']);
+}
+// 触屏
+const touchState = {up:0,down:0,left:0,right:0,fire:0};
+function bindTouch(id, key){
+  const el = document.getElementById(id);
+  const on = e=>{e.preventDefault(); touchState[key]=1; el.classList.add('held'); ac();};
+  const off = e=>{e.preventDefault(); touchState[key]=0; el.classList.remove('held');};
+  el.addEventListener('touchstart',on,{passive:false});
+  el.addEventListener('touchend',off,{passive:false});
+  el.addEventListener('touchcancel',off,{passive:false});
+}
+bindTouch('dU','up');bindTouch('dD','down');bindTouch('dL','left');bindTouch('dR','right');bindTouch('fire','fire');
+if('ontouchstart' in window || navigator.maxTouchPoints>0){
+  document.getElementById('touch').style.display='block';
+}
+
+// ===================== 敌人 AI (仅房主/单机) =====================
+function enemyAI(e, dt){
+  e.aiT -= dt; e.fireCd -= dt;
+  const dx=DIRS[e.dir][0], dz=DIRS[e.dir][1];
+  const nx = e.x + dx*e.speed*dt, nz = e.z + dz*e.speed*dt;
+  if(!solidAt(nx, nz, TANK_S/2, e)){
+    e.x = nx; e.z = nz;
+  } else {
+    // 换向: 优先朝基地, 否则随机
+    let choices = [];
+    if(state.eagle){
+      const [ex,ez]=spawnPos(state.eagle.cx,state.eagle.cz);
+      const ddx=ex-e.x, ddz=ez-e.z;
+      if(Math.abs(ddx)>Math.abs(ddz)) choices = ddx>0?[1]:[3]; else choices = ddz>0?[2]:[0];
+      choices = choices.concat(choices, [0,1,2,3].filter(d=>d!==e.dir));
+    } else choices=[0,1,2,3].filter(d=>d!==e.dir);
+    for(const d of choices){
+      if(d===e.dir) continue;
+      const ex2 = e.x + DIRS[d][0]*0.5, ez2 = e.z + DIRS[d][1]*0.5;
+      if(!solidAt(ex2, ez2, TANK_S/2, e)){ e.dir = d; break; }
+    }
+    e.aiT = 0.5+Math.random();
+  }
+  // 卡住时也换向
+  if(e.aiT<=0){ e.dir = Math.floor(Math.random()*4); e.aiT = 0.8+Math.random()*1.5; }
+  // 射击
+  if(e.fireCd<=0){
+    e.fireCd = 0.8+Math.random()*1.8;
+    const fake={x:e.x,z:e.z,dir:e.dir,fireCd:0,speed:e.speed,isMe:false};
+    fire(fake);
+    // fire 里 push 了 owner=fake, 修正: 找到刚加的子弹设置 owner=e
+    const b = state.bullets[state.bullets.length-1];
+    if(b) b.owner = e;
+  }
+  e.mesh.position.set(e.x,0,e.z);
+  e.mesh.rotation.y = [0,Math.PI/2,Math.PI,-Math.PI/2][e.dir] + Math.PI; // 车头朝向
+}
+
+// ===================== 游戏逻辑 (房主) =====================
+function stepGame(dt){
+  const host = isHost();
+  // 玩家输入 -> 移动
+  for(const p of state.players){
+    p.fireCd -= dt;
+    if(!p.alive){
+      if(host && p.lives>0){ p.respawnT-=dt; if(p.respawnT<=0) respawn(p); }
+      continue;
+    }
+    let inp = p.input;
+    if(!host && p.isMe){ /* client: input already local */ }
+    if(host && !p.isMe){ /* host: 从网络收到的 input */ }
+    let dir = -1;
+    if(inp.up) dir=0; else if(inp.down) dir=2; else if(inp.left) dir=3; else if(inp.right) dir=1;
+    if(dir>=0){
+      p.dir = dir;
+      const nx = p.x + DIRS[dir][0]*SPEED*dt, nz = p.z + DIRS[dir][1]*SPEED*dt;
+      if(!solidAt(nx,nz,TANK_S/2,p)){ p.x=nx; p.z=nz; }
+    }
+    if(inp.fire) fire(p);
+    p.mesh.position.set(p.x,0,p.z);
+    p.mesh.rotation.y = [0,Math.PI/2,Math.PI,-Math.PI/2][p.dir] + Math.PI;
+  }
+  // 敌人
+  if(host){
+    state.spawnTimer -= dt;
+    if(state.spawnQueue>0 && state.spawnTimer<=0 && state.enemiesAlive<6){
+      state.spawnTimer = 2.2;
+      state.spawnQueue--;
+      const spots = [[0,0],[GRID-1,0],[Math.floor(GRID/2),0]].map(([cx,cz])=>spawnPos(cx,cz));
+      const [sx,sz] = spots[state.spawnQueue%3];
+      if(!solidAt(sx,sz,TANK_S/2,null)){
+        const kind = Math.min(3, Math.floor(state.stage/2 + Math.random()*2));
+        addEnemy(kind, sx, sz);
+        if(state.net==='host') netSend({t:'spawn', kind, x:sx, z:sz});
+      } else state.spawnQueue++;
+    }
+    for(const e of state.enemies){ if(e.alive) enemyAI(e, dt); }
+  }
+  // 子弹
+  for(let bi=state.bullets.length-1; bi>=0; bi--){
+    const b = state.bullets[bi];
+    b.x += b.dx*BSPEED*dt; b.z += b.dz*BSPEED*dt;
+    b.mesh.position.set(b.x,0.85,b.z);
+    let dead = false;
+    // 出界
+    if(b.x<-WORLD/2||b.x>WORLD/2||b.z<-WORLD/2||b.z>WORLD/2){ dead=true; }
+    else {
+      const hit = brickHit(b.x, b.z);
+      if(hit===-2){ dead=true; if(host) sfx('hit'); }
+      else if(hit>=0){
+        dead=true;
+        if(host){ // 炸掉砖及相邻同向砖
+          const G=GRID*SUB;
+          for(const idx of [hit, hit+(b.dx? (b.dx>0?1:-1):0) + (b.dz? (b.dz>0?G:-G):0)]){
+            if(state.bricks[idx]){
+              state.bricks[idx]=0;
+              if(brickMeshes[idx]){scene.remove(brickMeshes[idx]);brickMeshes[idx]=null;}
+              if(state.net==='host') netSend({t:'brick', idx});
+            }
+          }
+          explode(b.x,b.z,false);
+        }
+      }
+    }
+    // 打坦克
+    if(!dead && host){
+      if(b.owner && b.owner.speed){ // 敌方子弹
+        for(const p of state.players){
+          if(p.alive && Math.abs(p.x-b.x)<TANK_S*0.75 && Math.abs(p.z-b.z)<TANK_S*0.75){
+            dead=true; killPlayer(p); break;
+          }
+        }
+      } else { // 玩家子弹
+        let hitE = null;
+        for(const e of state.enemies){
+          if(e.alive && Math.abs(e.x-b.x)<TANK_S*0.75 && Math.abs(e.z-b.z)<TANK_S*0.75){hitE=e;break;}
+        }
+        if(hitE){
+          dead=true; hitE.hp--;
+          if(hitE.hp<=0){
+            hitE.alive=false; scene.remove(hitE.mesh);
+            state.enemiesAlive--; state.enemiesLeft--;
+            explode(hitE.x,hitE.z,true);
+            const shooter = state.players.find(p=>p===b.owner);
+            if(shooter){ shooter.score += hitE.value; }
+            if(state.net==='host') netSend({t:'ekill', id:hitE.id, x:hitE.x, z:hitE.z, by:shooter?shooter.slot:-1});
+            updateHud();
+          } else { sfx('hit'); if(state.net==='host') netSend({t:'ehit', id:hitE.id}); }
+        }
+        // 玩家子弹互相打? 允许: 玩家子弹可打基地
+        if(!dead && state.eagle && state.eagleHp>0){
+          const [ex,ez]=spawnPos(state.eagle.cx,state.eagle.cz);
+          if(Math.abs(ex-b.x)<1.0 && Math.abs(ez-b.z)<1.0){ dead=true; }
+        }
+      }
+    }
+    // 打基地
+    if(!dead && host && state.eagle && state.eagleHp>0){
+      const [ex,ez]=spawnPos(state.eagle.cx,state.eagle.cz);
+      if(Math.abs(ex-b.x)<1.0 && Math.abs(ez-b.z)<1.0){
+        dead=true; state.eagleHp=0;
+        explode(ex,ez,true);
+        state.eagle.mesh.children[1].material.color.set(0x333333);
+        if(state.net==='host') netSend({t:'eagle'});
+        endGame(false);
+      }
+    }
+    if(dead){ scene.remove(b.mesh); state.bullets.splice(bi,1); }
+  }
+  // 爆炸粒子
+  for(let xi=state.explosions.length-1; xi>=0; xi--){
+    const x = state.explosions[xi];
+    x.t -= dt; x.vy -= 14*dt;
+    x.mesh.position.x += x.vx*dt; x.mesh.position.y += x.vy*dt; x.mesh.position.z += x.vz*dt;
+    if(x.mesh.position.y<0.1) x.mesh.position.y=0.1;
+    if(x.t<=0){ scene.remove(x.mesh); state.explosions.splice(xi,1); }
+  }
+  // 胜利判定
+  if(host && !state.gameOver && state.enemiesLeft<=0 && state.enemiesAlive<=0 && state.spawnQueue<=0){
+    if(state.net==='host'){
+      netSend({t:'newstage', n:state.stage+1, roster:state.players.map(p=>({slot:p.slot,lives:p.lives,score:p.score,
+        x:spawnPos([4,8,2,10][p.slot%4],GRID-1)[0], z:spawnPos([4,8,2,10][p.slot%4],GRID-1)[1]}))});
+    }
+    nextStage();
+  }
+  // 死亡兜底
+  if(host){
+    for(const p of state.players) if(p.alive && p.lives<=0 && p.hp===0){ /* handled in killPlayer */ }
+  }
+}
+function killPlayer(p){
+  p.alive = false; p.lives--;
+  explode(p.x, p.z, true);
+  p.mesh.visible = false;
+  p.respawnT = 2.5;
+  if(state.net==='host') netSend({t:'pdown', slot:p.slot, lives:p.lives});
+  if(p.lives<=0){
+    // 全员阵亡
+    if(state.players.every(pp=>pp.lives<=0)){ if(state.net==='host')netSend({t:'gameover'}); endGame(false); }
+  }
+  updateHud();
+}
+function respawn(p){
+  const spawnCols=[[4,GRID-1],[8,GRID-1],[2,GRID-1],[10,GRID-1]];
+  const [scx,scz]=spawnCols[p.slot%4];
+  const [x,z]=spawnPos(scx,scz);
+  if(!solidAt(x,z,TANK_S/2,p)){
+    p.x=x;p.z=z;p.alive=true;p.mesh.visible=true;p.dir=0;
+    if(state.net==='host') netSend({t:'prespawn', slot:p.slot, x, z});
+  } else p.respawnT = 1;
+}
+function endGame(win){
+  state.gameOver = true;
+  const c = document.getElementById('curtain');
+  c.textContent = win?'胜利!':'GAME OVER';
+  c.style.display='flex';
+  setTimeout(()=>{ c.style.display='none'; showMenu(); }, 2600);
+}
+function nextStage(){
+  state.stage++;
+  const c = document.getElementById('curtain');
+  c.textContent = 'STAGE '+String(state.stage).padStart(2,'0');
+  c.style.display='flex';
+  buildStage(state.stage);
+  // 重置玩家位置
+  const spawnCols=[[4,GRID-1],[8,GRID-1],[2,GRID-1],[10,GRID-1]];
+  for(const p of state.players){
+    const [scx,scz]=spawnCols[p.slot%4];
+    const [x,z]=spawnPos(scx,scz);
+    p.x=x;p.z=z;p.alive=true;p.mesh.visible=true;
+  }
+  setTimeout(()=>{c.style.display='none';},1800);
+  updateHud();
+}
+
+// ===================== HUD =====================
+function updateHud(){
+  document.getElementById('hStage').textContent = state.stage;
+  document.getElementById('hEnemy').textContent = Math.max(0,state.enemiesLeft);
+  const box = document.getElementById('pinfo');
+  box.innerHTML = state.players.map(p=>
+    `<span class="chip" style="${p.isMe?'border-color:#ffb347':''}">${p.name}${p.isMe?'(你)':''} <b>${p.lives}</b>/${p.score}</span>`
+  ).join('');
+}
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.style.display='block';
+  clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',2600);
+}
+
+// ===================== 联机 (PeerJS, 房主权威) =====================
+let peer=null, conns=[], mySlot=0;
+const ROOM_PREFIX = 'mtank2026-';
+function netSend(msg){
+  if(state.net!=='host') return;
+  const s = JSON.stringify(msg);
+  for(const c of conns){ if(c.open) c.send(s); }
+}
+function initHost(){
+  state.net='host';
+  setNetStatus('正在创建房间...');
+  peer = new Peer(ROOM_PREFIX+roomCode(), {debug:0});
+  peer.on('open', id=>{
+    mySlot=0;
+    startGame(true);
+    addPlayer(0, true, '房主');
+    setNetStatus('房间就绪! 房码: '+id.slice(-4).toUpperCase());
+    document.getElementById('playersBox').textContent='玩家: 房主 (你) · 等待加入...';
+    document.getElementById('linkrow').hidden=false;
+    document.getElementById('linkrow').textContent='房码 '+id.slice(-4).toUpperCase()+' · 好友在任意设备输入即可加入';
+    showStartBtn();
+    updateHud();
+  });
+  peer.on('connection', c=>{
+    conns.push(c);
+    c.on('open', ()=>{
+      const slot = state.players.length;
+      if(slot>=MAX_PLAYERS){ c.send(JSON.stringify({t:'full'})); setTimeout(()=>c.close(),300); return; }
+      c._slot = slot;
+      c.send(JSON.stringify({t:'welcome', slot, stage:state.stage, players:state.players.map(p=>({slot:p.slot,name:p.name}))}));
+      addPlayer(slot, false, '好友'+(slot+1));
+      // 把当前完整状态发给新人
+      sendFullState(c);
+      netSend({t:'pjoin', slot, name:'好友'+(slot+1)});
+      document.getElementById('playersBox').textContent='玩家: '+state.players.map(p=>p.name).join(', ');
+      toast('好友'+(slot+1)+' 加入了!');
+      sfx('pick');
+      updateHud();
+    });
+    c.on('data', d=>{ try{ handleClientMsg(c, JSON.parse(d)); }catch(e){} });
+    c.on('close', ()=>{
+      conns = conns.filter(x=>x!==c);
+      if(c._slot!==undefined){
+        const p = state.players.find(pp=>pp.slot===c._slot);
+        if(p){ scene.remove(p.mesh); state.players = state.players.filter(pp=>pp!==p); netSend({t:'pleave', slot:c._slot}); toast(p.name+' 离开'); updateHud(); }
+      }
+    });
+  });
+  peer.on('error', e=>{ setNetStatus('连接错误: '+e.type+' (房码可能被占用,换一个再试)'); state.net='none'; });
+}
+function roomCode(){
+  let v = document.getElementById('roomCode').value.trim().toUpperCase();
+  if(v.length!==4){ v = Math.random().toString(36).slice(2,6).toUpperCase(); document.getElementById('roomCode').value=v; }
+  return v;
+}
+function sendFullState(c){
+  const bricks = [];
+  for(let i=0;i<state.bricks.length;i++) if(state.bricks[i]) bricks.push(i);
+  c.send(JSON.stringify({t:'full', stage:state.stage, eagleHp:state.eagleHp,
+    bricks, enemies:state.enemies.filter(e=>e.alive).map(e=>({id:e.id,kind:e.kind,x:e.x,z:e.z,hp:e.hp})),
+    players:state.players.map(p=>({slot:p.slot,name:p.name,lives:p.lives,score:p.score,x:p.x,z:p.z,dir:p.dir,alive:p.alive}))}));
+}
+function handleClientMsg(c, m){
+  if(state.net!=='host') return;
+  const p = state.players.find(pp=>pp.slot===c._slot);
+  if(!p) return;
+  if(m.t==='input'){ p.input = m; }
+  else if(m.t==='ping'){ c.send(JSON.stringify({t:'pong'})); }
+}
+function joinGame(code){
+  state.net='client';
+  setNetStatus('正在连接房间 '+code+'...');
+  peer = new Peer({debug:0});
+  peer.on('open', ()=>{
+    const c = peer.connect(ROOM_PREFIX+code, {reliable:true});
+    let opened=false;
+    c.on('open', ()=>{ opened=true; setNetStatus('已连接,等待房主...'); c.send(JSON.stringify({t:'ping'})); });
+    c.on('data', d=>{
+      try{ handleHostMsg(JSON.parse(d)); }catch(e){}
+    });
+    c.on('close', ()=>{
+      if(state.mode==='play'){ toast('与房主断开连接'); endGame(false); }
+    });
+    setTimeout(()=>{ if(!opened) setNetStatus('连接超时: 检查房码是否正确,房主是否已开局'); }, 12000);
+  });
+  peer.on('error', e=>setNetStatus('连接错误: '+e.type));
+}
+function handleHostMsg(m){
+  if(m.t==='full'){ // 房主点了开始
+    startGame(false);
+    buildStage(m.stage);
+    for(const pd of m.players) addPlayer(pd.slot, pd.slot===mySlot, pd.name);
+    for(const b of m.bricks){ // 同步已被打掉的砖
+      state.bricks[b]=0;
+      if(brickMeshes[b]){scene.remove(brickMeshes[b]);brickMeshes[b]=null;}
+    }
+    for(const ed of m.enemies){
+      const e = addEnemy(ed.kind, ed.x, ed.z); e.hp = ed.hp; e.id = ed.id;
+    }
+    document.getElementById('hEnemy').textContent = '—';
+    toast('加入成功! 合作守卫基地');
+    updateHud();
+  }
+  else if(m.t==='welcome'){ mySlot = m.slot; }
+  else if(m.t==='spawn'){ const e=addEnemy(m.kind,m.x,m.z); }
+  else if(m.t==='ekill'){
+    const e = state.enemies.find(e=>e.id===m.id);
+    if(e){ e.alive=false; scene.remove(e.mesh); state.enemiesAlive--; explode(m.x,m.z,true);
+      const p = state.players.find(pp=>pp.slot===m.by); if(p)p.score+=e.value; updateHud(); }
+  }
+  else if(m.t==='ehit'){ const e=state.enemies.find(e=>e.id===m.id); if(e){e.hp--; sfx('hit');} }
+  else if(m.t==='brick'){ state.bricks[m.idx]=0; if(brickMeshes[m.idx]){scene.remove(brickMeshes[m.idx]);brickMeshes[m.idx]=null;} }
+  else if(m.t==='pjoin'){ addPlayer(m.slot, false, m.name); toast(m.name+' 加入了!'); sfx('pick'); updateHud(); }
+  else if(m.t==='pleave'){
+    const p = state.players.find(pp=>pp.slot===m.slot);
+    if(p){ scene.remove(p.mesh); state.players=state.players.filter(pp=>pp!==p); updateHud(); }
+  }
+  else if(m.t==='pdown'){ const p=state.players.find(pp=>pp.slot===m.slot); if(p){p.alive=false;p.lives=m.lives;p.mesh.visible=false;p.respawnT=2.5; explode(p.x,p.z,true); updateHud();} }
+  else if(m.t==='prespawn'){ const p=state.players.find(pp=>pp.slot===m.slot); if(p){p.x=m.x;p.z=m.z;p.alive=true;p.mesh.visible=true;} }
+  else if(m.t==='snap'){ applySnapshot(m); }
+  else if(m.t==='stageClear'){ /* 房主马上发 stage 同步 */ }
+  else if(m.t==='newstage'){
+    buildStage(m.n);
+    for(const pd of m.roster){
+      const p = state.players.find(pp=>pp.slot===pd.slot);
+      if(p){ p.x=pd.x; p.z=pd.z; p.alive=true; p.mesh.visible=true; p.lives=pd.lives; p.score=pd.score; }
+    }
+    document.getElementById('hEnemy').textContent = '—';
+    toast('STAGE '+String(m.n).padStart(2,'0'));
+  }
+  else if(m.t==='eagle'){ state.eagleHp=0; explode(spawnPos(state.eagle.cx,state.eagle.cz)[0],spawnPos(state.eagle.cx,state.eagle.cz)[1],true);
+    state.eagle.mesh.children[1].material.color.set(0x333333); endGame(false); }
+  else if(m.t==='gameover'){ endGame(false); }
+  else if(m.t==='pong'){ /* keepalive */ }
+}
+// 房主快照 -> 客户端
+let snapT = 0;
+function sendSnapshots(dt){
+  if(state.net!=='host') return;
+  snapT -= dt;
+  if(snapT<=0){
+    snapT = 0.1;
+    netSend({t:'snap', players:state.players.map(p=>({slot:p.slot,x:+p.x.toFixed(2),z:+p.z.toFixed(2),dir:p.dir,alive:p.alive,lives:p.lives,score:p.score})),
+      bullets:state.bullets.map(b=>({x:+b.x.toFixed(1),z:+b.z.toFixed(1),dx:b.dx,dz:b.dz})),
+      enemies:state.enemies.filter(e=>e.alive).map(e=>({id:e.id,x:+e.x.toFixed(2),z:+e.z.toFixed(2),dir:e.dir}))});
+  }
+}
+function applySnapshot(m){
+  if(state.net!=='client') return;
+  for(const pd of m.players){
+    const p = state.players.find(pp=>pp.slot===pd.slot);
+    if(!p) continue;
+    if(p.isMe){ // 自己的位置也信房主? 不, 客户端本地预测自己的移动, 只同步血量分数
+      p.lives = pd.lives; p.score = pd.score;
+      if(!pd.alive && p.alive && p.lives<=0){ p.alive=false; p.mesh.visible=false; }
+      continue;
+    }
+    p._tx = pd.x; p._tz = pd.z; p.dir = pd.dir; p.alive = pd.alive; p.lives=pd.lives; p.score=pd.score;
+    p.mesh.visible = pd.alive;
+  }
+  // 远程子弹
+  const seen = new Set();
+  for(const bd of m.bullets){
+    seen.add(bd.x+','+bd.z);
+    let b = state.bullets.find(b=>Math.abs(b.x-bd.x)<1 && Math.abs(b.z-bd.z)<1);
+    if(!b){
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.18,6,6), new THREE.MeshBasicMaterial({color:0xffd060}));
+      mesh.position.set(bd.x,0.85,bd.z); scene.add(mesh);
+      state.bullets.push({x:bd.x,z:bd.z,dx:bd.dx,dz:bd.dz,mesh,owner:null,remote:true});
+    }
+  }
+  for(let i=state.bullets.length-1;i>=0;i--){
+    const b=state.bullets[i];
+    if(b.remote && !m.bullets.some(bd=>Math.abs(bd.x-b.x)<1.5 && Math.abs(bd.z-b.z)<1.5)){
+      scene.remove(b.mesh); state.bullets.splice(i,1);
+    }
+  }
+  for(const ed of m.enemies){
+    const e = state.enemies.find(e=>e.id===ed.id);
+    if(e){ e._tx = ed.x; e._tz = ed.z; e.dir = ed.dir; }
+  }
+}
+
+// ===================== 主循环 =====================
+let lastT = performance.now();
+function loop(){
+  requestAnimationFrame(loop);
+  const now = performance.now();
+  let dt = Math.min(0.05, (now-lastT)/1000);
+  lastT = now;
+  if(state.mode!=='play'){ renderer.render(scene,camera); return; }
+  state.time += dt;
+  // 输入
+  if(state.net==='client'){
+    const me = myPlayer();
+    if(me){
+      const i = me.input;
+      i.up=!!touchState.up||!!keys['KeyW']||!!keys['ArrowUp'];
+      i.down=!!touchState.down||!!keys['KeyS']||!!keys['ArrowDown'];
+      i.left=!!touchState.left||!!keys['KeyA']||!!keys['ArrowLeft'];
+      i.right=!!touchState.right||!!keys['KeyD']||!!keys['ArrowRight'];
+      i.fire=!!touchState.fire||!!keys['KeyJ']||!!keys['Space'];
+      // 发送输入 (限频 20/s)
+      me._sendT = (me._sendT||0)-dt;
+      if(me._sendT<=0){ me._sendT=0.05; if(conns[0]&&conns[0].open) conns[0].send(JSON.stringify({t:'input',...i})); }
+      // 本地预测移动
+      me.fireCd -= dt;
+      if(me.alive){
+        let dir=-1;
+        if(i.up)dir=0;else if(i.down)dir=2;else if(i.left)dir=3;else if(i.right)dir=1;
+        if(dir>=0){
+          me.dir=dir;
+          const nx=me.x+DIRS[dir][0]*SPEED*dt, nz=me.z+DIRS[dir][1]*SPEED*dt;
+          if(!solidAt(nx,nz,TANK_S/2,me)){me.x=nx;me.z=nz;}
+        }
+        if(i.fire && me.fireCd<=0){ me.fireCd=0.45;
+          const fake={x:me.x,z:me.z,dir:me.dir,fireCd:0,isMe:true};
+          fire(fake); const b=state.bullets[state.bullets.length-1]; if(b)b.owner=me;
+        }
+      }
+    }
+  } else {
+    readLocalInput();
+  }
+  if(isHost()) stepGame(dt);
+  sendSnapshots(dt);
+  // 平滑插值远程实体
+  for(const p of state.players){
+    if(p._tx!==undefined && !p.isMe){
+      p.x += (p._tx-p.x)*Math.min(1,dt*10);
+      p.z += (p._tz-p.z)*Math.min(1,dt*10);
+    }
+    if(p.alive){
+      p.mesh.position.set(p.x,0,p.z);
+      p.mesh.rotation.y = [0,Math.PI/2,Math.PI,-Math.PI/2][p.dir]+Math.PI;
+    }
+  }
+  for(const e of state.enemies){
+    if(e._tx!==undefined && !isHost()){
+      e.x += (e._tx-e.x)*Math.min(1,dt*10);
+      e.z += (e._tz-e.z)*Math.min(1,dt*10);
+    }
+    if(e.alive){
+      e.mesh.position.set(e.x,0,e.z);
+      e.mesh.rotation.y = [0,Math.PI/2,Math.PI,-Math.PI/2][e.dir]+Math.PI;
+    }
+  }
+  // 客户端子弹本地推进 (远程子弹)
+  if(state.net==='client'){
+    for(const b of state.bullets){ if(b.remote){ b.x+=b.dx*BSPEED*dt; b.z+=b.dz*BSPEED*dt; b.mesh.position.set(b.x,0.85,b.z); } }
+  }
+  // 出生保护闪烁/头顶标记旋转
+  for(const p of state.players){
+    const mark = p.mesh.getObjectByName('mark');
+    if(mark) mark.rotation.y += dt*3;
+  }
+  renderer.render(scene,camera);
+}
+loop();
+// 后台标签 rAF 会被浏览器暂停, 联机时游戏必须继续跑 → setInterval 兜底
+setInterval(()=>{ if(document.hidden) loop(); }, 50);
+
+// ===================== 菜单流程 =====================
+function showMenu(){
+  state.mode='menu';
+  document.getElementById('menu').style.display='flex';
+  document.getElementById('topbar').hidden=true;
+  document.getElementById('linkrow').hidden=true;
+}
+function hideMenu(){
+  document.getElementById('menu').style.display='none';
+  document.getElementById('topbar').hidden=false;
+}
+function startGame(host){
+  state.mode='play'; state.gameOver=false;
+  hideMenu();
+  document.getElementById('curtain').style.display='none';
+}
+function setNetStatus(s){ document.getElementById('netstatus').textContent=s; }
+function showStartBtn(){
+  const b=document.getElementById('btnStart');
+  b.style.display='block';
+  b.textContent='开始战斗 ('+state.players.length+'/'+MAX_PLAYERS+' 人)';
+}
+document.getElementById('btnSolo').onclick = ()=>{
+  ac(); state.net='none';
+  startGame(true);
+  buildStage(1);
+  addPlayer(0,true,'P1');
+  updateHud();
+  toast('方向键/WASD 移动 · J/空格 开火');
+};
+document.getElementById('btnHost').onclick = ()=>{ ac(); initHost(); };
+document.getElementById('btnJoin').onclick = ()=>{
+  ac();
+  const code = document.getElementById('roomCode').value.trim().toUpperCase();
+  if(code.length!==4){ setNetStatus('请输入 4 位房码'); return; }
+  joinGame(code);
+};
+document.getElementById('btnStart').onclick = ()=>{
+  if(state.net!=='host') return;
+  const roster = state.players.map(p=>({slot:p.slot,name:p.name,isMe:p.isMe,lives:p.lives,score:p.score}));
+  netSend({t:'full', stage:1,
+    bricks:(()=>{const r=[];for(let i=0;i<state.bricks.length;i++)if(state.bricks[i])r.push(i);return r;})(),
+    enemies:[], eagleHp:1,
+    players:roster.map(p=>({slot:p.slot,name:p.name,lives:p.lives,score:p.score,x:0,z:0,dir:0,alive:true}))});
+  startGame(true);
+  buildStage(1);
+  for(const rd of roster) addPlayer(rd.slot, rd.isMe, rd.name);
+  updateHud();
+};
+
+// ---------- 调试钩子 ----------
+window.__dbg = {
+  state,
+  get players(){return state.players;},
+  get enemies(){return state.enemies;},
+  get bullets(){return state.bullets;},
+  forceStart(){ document.getElementById('btnSolo').click(); },
+  killAllEnemies(){ for(const e of state.enemies){ if(e.alive){e.alive=false;scene.remove(e.mesh);state.enemiesAlive--;state.enemiesLeft--;} } updateHud(); },
+  hurtMe(n){ const p=myPlayer(); if(p){p.lives-=(n||1); killPlayer(p);} },
+  hitEagle(){ if(state.eagle){ const [x,z]=spawnPos(state.eagle.cx,state.eagle.cz); explode(x,z,true); state.eagleHp=0; state.eagle.mesh.children[1].material.color.set(0x333333); endGame(false);} },
+  next(){ nextStage(); },
+  stats(){ return {mode:state.mode, net:state.net, stage:state.stage, enemies:state.enemiesLeft,
+    alive:state.enemiesAlive, players:state.players.length,
+    bricks:state.bricks?state.bricks.reduce((a,b)=>a+(b?1:0),0):0,
+    bullets:state.bullets.length, gameOver:state.gameOver}; },
+};
+
+// 开场帷幕
+setTimeout(()=>{ if(state.mode==='menu') document.getElementById('curtain').style.display='none'; }, 1200);
+</script>
+</body>
+</html>
